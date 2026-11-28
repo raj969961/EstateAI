@@ -1,0 +1,47 @@
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter temporary files
+.ipynb_checkpoints/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE settings
+.idea/
+.vscode/
+
+# Dataset files (download separately)
+data/
+*.csv
+*.xlsx
+*.xls
+
+# Temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Build files
+dist/
+build/
+*.egg-info/
+
+# Node.js dependencies (future React frontend)
+node_modules/
+frontend/dist/
+frontend/build/
+
+# Keep the trained model in GitHub
+# models/estateai_rf_tuned.pkl is intentionally NOT ignored
