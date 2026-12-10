@@ -764,14 +764,20 @@ def chat_with_estateai(request: ChatRequest):
             else None
         )
 
-        completion = groq_client.chat.completions.create(
-            model=GROQ_MODEL,
-            messages=messages,
-            tools=tools_to_use,
-            tool_choice="auto" if tools_to_use else None,
-            temperature=0.3,
-            max_tokens=1200
-        )
+       completion = groq_client.chat.completions.create(
+           model=GROQ_MODEL,
+           messages=messages,
+           **(
+               {
+                   "tools": tools_to_use,
+                   "tool_choice": "auto"
+               }
+               if tools_to_use
+               else {}
+           ),
+           temperature=0.3,
+           max_tokens=1200
+       )
 
         assistant_message = (
             completion.choices[0].message
