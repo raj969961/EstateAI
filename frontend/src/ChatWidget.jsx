@@ -13,7 +13,6 @@ import {
     Trash2,
 } from "lucide-react";
 
-
 const CHAT_API = "https://estateai-xi.vercel.app/chat";
 
 const STORAGE_KEY = "estateai_chat_history_v2";

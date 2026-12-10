@@ -1,3 +1,4 @@
+
 import os
 import json
 import logging
@@ -47,7 +48,6 @@ MODEL_PATH = BASE_DIR / "models" / "estateai_rf_tuned.pkl"
 try:
     model = joblib.load(MODEL_PATH)
     logger.info("EstateAI ML model loaded successfully.")
-
 except Exception:
     logger.exception("Failed to load ML model.")
     raise
@@ -93,7 +93,6 @@ app.add_middleware(
 # --------------------------------------------------
 
 class PropertyInput(BaseModel):
-
     area_sqft: float = Field(gt=0)
     Bathroom: float = Field(gt=0)
     Balcony: float = Field(ge=0)
@@ -112,12 +111,10 @@ class PropertyInput(BaseModel):
 
     @model_validator(mode="after")
     def validate_floor_details(self):
-
         if self.floor_num > self.total_floors:
             raise ValueError(
                 "Floor number cannot exceed total floors."
             )
-
         return self
 
 
@@ -126,13 +123,11 @@ class PropertyInput(BaseModel):
 # --------------------------------------------------
 
 class ChatMessage(BaseModel):
-
     role: Literal["user", "model"]
     content: str = Field(min_length=1, max_length=4000)
 
 
 class ChatRequest(BaseModel):
-
     message: str = Field(min_length=1, max_length=4000)
 
     history: list[ChatMessage] = Field(
@@ -197,14 +192,12 @@ ESTIMATE_KEYWORDS = [
 
 
 def clean_buyer_profile(profile: dict) -> dict:
-
     if not isinstance(profile, dict):
         return {}
 
     cleaned = {}
 
     for key, value in profile.items():
-
         if key not in PROFILE_FIELDS:
             continue
 
@@ -218,15 +211,15 @@ def clean_buyer_profile(profile: dict) -> dict:
 
 
 def format_lakh_value(val: float) -> str:
-
     rounded = round(float(val), 2)
+
     if rounded.is_integer():
         return str(int(rounded))
+
     return f"{rounded:g}"
 
 
 def extract_budget_amount(text: str):
-
     normalized = text.lower().replace(",", "")
 
     match = re.search(
@@ -250,38 +243,43 @@ def apply_single_message_to_profile(
     message: str,
     current_profile: dict
 ) -> tuple[dict, bool]:
-    """
-    Updates a profile dictionary from a single user message.
-    Returns (updated_profile, budget_was_updated).
-    """
+
     profile = dict(current_profile)
     text = message.lower().strip()
     budget_updated = False
 
     # BHK
     bhk_match = re.search(r"\b([1-6])\s*bhk\b", text)
+
     if bhk_match:
         profile["bhk"] = int(bhk_match.group(1))
 
     # Budget
     amount = extract_budget_amount(text)
+
     if amount is not None:
+
         is_increase = any(
-            re.search(pat, text) for pat in INCREASE_PATTERNS
+            re.search(pattern, text)
+            for pattern in INCREASE_PATTERNS
         )
+
         is_decrease = any(
-            re.search(pat, text) for pat in DECREASE_PATTERNS
+            re.search(pattern, text)
+            for pattern in DECREASE_PATTERNS
         )
 
         if is_increase and "budget_lakh" in profile:
             profile["budget_lakh"] = (
                 float(profile["budget_lakh"]) + amount
             )
+
         elif is_decrease and "budget_lakh" in profile:
             profile["budget_lakh"] = max(
                 0.0,
                 float(profile["budget_lakh"]) - amount
             )
+
         else:
             profile["budget_lakh"] = amount
 
@@ -293,16 +291,19 @@ def apply_single_message_to_profile(
         or "noida extension" in text
     ):
         profile["location"] = "Greater Noida West"
+
     elif "greater noida" in text:
         profile["location"] = "Greater Noida"
+
     elif "noida" in text:
         profile["location"] = "Noida"
 
     # Sector / Locality
     sector_match = re.search(
-        r"\bsector\s*[-]?\s*(\d+[a-z]?)\b",
+        r"\bsector\s*[-]*\s*(\d+[a-z]?)\b",
         text
     )
+
     if sector_match:
         sector = sector_match.group(1).upper()
         profile["locality"] = f"Sector {sector}"
@@ -320,6 +321,7 @@ def apply_single_message_to_profile(
         ]
     ):
         profile["possession"] = "Ready to Move"
+
     elif any(
         word in text
         for word in [
@@ -332,30 +334,36 @@ def apply_single_message_to_profile(
     # Furnishing
     if "fully furnished" in text:
         profile["furnishing"] = "Fully Furnished"
+
     elif "semi furnished" in text or "semi-furnished" in text:
         profile["furnishing"] = "Semi-Furnished"
+
     elif "unfurnished" in text:
         profile["furnishing"] = "Unfurnished"
 
     # Transaction
     if "resale" in text:
         profile["transaction"] = "Resale"
+
     elif "new property" in text or "new flat" in text:
         profile["transaction"] = "New Property"
 
     # Property type
     if "apartment" in text or "flat" in text:
         profile["property_type"] = "Apartment"
+
     elif "villa" in text:
         profile["property_type"] = "Villa"
+
     elif "plot" in text:
         profile["property_type"] = "Plot"
 
     # Area
     area_match = re.search(
-        r"(\d+(?:\.\d+)?)\s*(?:sq\.?\s*ft|sqft|square feet)",
+        r"(\d+(?:\.\d+)?)\s*(?:sq\.?\s*ft|sqft|square feet)\b",
         text
     )
+
     if area_match:
         profile["area_sqft"] = float(area_match.group(1))
 
@@ -367,10 +375,7 @@ def reconstruct_buyer_profile(
     latest_message: str,
     incoming_profile: dict
 ) -> tuple[dict, bool]:
-    """
-    Reconstructs buyer profile from incoming profile,
-    prior user turns in history, and the latest message.
-    """
+
     profile = clean_buyer_profile(incoming_profile)
 
     for item in history:
@@ -380,11 +385,9 @@ def reconstruct_buyer_profile(
                 profile
             )
 
-    profile, latest_budget_updated = (
-        apply_single_message_to_profile(
-            latest_message,
-            profile
-        )
+    profile, latest_budget_updated = apply_single_message_to_profile(
+        latest_message,
+        profile
     )
 
     return profile, latest_budget_updated
@@ -394,15 +397,17 @@ def is_simple_budget_only_update(
     message: str,
     budget_updated: bool
 ) -> bool:
+
     if not budget_updated:
         return False
 
     text = message.lower().strip()
-    if any(kw in text for kw in ESTIMATE_KEYWORDS):
+
+    if any(keyword in text for keyword in ESTIMATE_KEYWORDS):
         return False
 
-    # Keep fast direct reply for short budget adjustments/statements
     words = text.split()
+
     return len(words) <= 12
 
 
@@ -410,12 +415,16 @@ def should_enable_prediction_tool(
     message: str,
     history: list[ChatMessage]
 ) -> bool:
+
     combined = " ".join(
-        [m.content for m in history[-6:] if m.role == "user"]
+        [item.content for item in history[-6:] if item.role == "user"]
         + [message]
     ).lower()
 
-    return any(kw in combined for kw in ESTIMATE_KEYWORDS)
+    return any(
+        keyword in combined
+        for keyword in ESTIMATE_KEYWORDS
+    )
 
 
 # --------------------------------------------------
@@ -424,9 +433,7 @@ def should_enable_prediction_tool(
 
 def calculate_property_price(property_data: dict):
 
-    validated_data = PropertyInput.model_validate(
-        property_data
-    )
+    validated_data = PropertyInput.model_validate(property_data)
 
     input_data = pd.DataFrame(
         [validated_data.model_dump()]
@@ -437,10 +444,7 @@ def calculate_property_price(property_data: dict):
     )
 
     if not pd.notna(prediction) or prediction <= 0:
-
-        raise ValueError(
-            "Invalid prediction generated."
-        )
+        raise ValueError("Invalid prediction generated.")
 
     return {
         "predicted_price_rupees": round(prediction, 2),
@@ -504,15 +508,11 @@ prediction_tool = {
                 },
                 "Furnishing": {
                     "type": "string",
-                    "description": (
-                        "Furnished, Semi-Furnished or Unfurnished"
-                    )
+                    "description": "Furnished, Semi-Furnished or Unfurnished"
                 },
                 "Status": {
                     "type": "string",
-                    "description": (
-                        "Ready to Move or Under Construction"
-                    )
+                    "description": "Ready to Move or Under Construction"
                 },
                 "Transaction": {
                     "type": "string",
@@ -624,7 +624,6 @@ STYLE:
 
 @app.get("/")
 def home():
-
     return {
         "message": "Welcome to EstateAI API!",
         "status": "Running"
@@ -637,7 +636,6 @@ def home():
 
 @app.get("/health")
 def health_check():
-
     return {
         "status": "Healthy",
         "application": "EstateAI",
@@ -655,22 +653,16 @@ def health_check():
 def predict_price(property_data: PropertyInput):
 
     try:
-
         return calculate_property_price(
             property_data.model_dump()
         )
 
     except Exception:
-
-        logger.exception(
-            "House price prediction failed."
-        )
+        logger.exception("House price prediction failed.")
 
         raise HTTPException(
             status_code=500,
-            detail=(
-                "Unable to generate a property price prediction."
-            )
+            detail="Unable to generate a property price prediction."
         )
 
 
@@ -682,37 +674,44 @@ def predict_price(property_data: PropertyInput):
 def chat_with_estateai(request: ChatRequest):
 
     if groq_client is None:
-
         raise HTTPException(
             status_code=503,
             detail="Groq API key is not configured."
         )
 
     try:
-
-        buyer_profile, budget_updated = (
-            reconstruct_buyer_profile(
-                request.history,
-                request.message,
-                request.buyer_profile
-            )
+        buyer_profile, budget_updated = reconstruct_buyer_profile(
+            request.history,
+            request.message,
+            request.buyer_profile
         )
 
-        # Fast direct answer for simple budget updates
-        if is_simple_budget_only_update(
-            request.message,
-            budget_updated
-        ) and "budget_lakh" in buyer_profile:
+        # Fast direct answer for simple budget updates.
+        if (
+            is_simple_budget_only_update(
+                request.message,
+                budget_updated
+            )
+            and "budget_lakh" in buyer_profile
+        ):
 
             budget_str = format_lakh_value(
                 buyer_profile["budget_lakh"]
             )
-            loc_str = buyer_profile.get("location")
-            loc_part = f" in {loc_str}" if loc_str else ""
+
+            location_str = buyer_profile.get("location")
+
+            location_part = (
+                f" in {location_str}"
+                if location_str
+                else ""
+            )
 
             reply = (
-                f"Got it, aapka updated budget ab ₹{budget_str} lakh hai{loc_part}. "
-                "Kya aap is budget ke hisaab se koi specific BHK ya locality dekh rahe hain?"
+                f"Got it, aapka updated budget ab ₹{budget_str} lakh hai"
+                f"{location_part}. "
+                "Kya aap is budget ke hisaab se koi specific BHK "
+                "ya locality dekh rahe hain?"
             )
 
             return {
@@ -740,7 +739,6 @@ def chat_with_estateai(request: ChatRequest):
         ]
 
         for item in request.history:
-
             messages.append({
                 "role": (
                     "user"
@@ -764,28 +762,24 @@ def chat_with_estateai(request: ChatRequest):
             else None
         )
 
-       completion = groq_client.chat.completions.create(
-           model=GROQ_MODEL,
-           messages=messages,
-           **(
-               {
-                   "tools": tools_to_use,
-                   "tool_choice": "auto"
-               }
-               if tools_to_use
-               else {}
-           ),
-           temperature=0.3,
-           max_tokens=1200
-       )
-
-        assistant_message = (
-            completion.choices[0].message
+        # Do not send tools/tool_choice when no tools are enabled.
+        completion = groq_client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=messages,
+            **(
+                {
+                    "tools": tools_to_use,
+                    "tool_choice": "auto"
+                }
+                if tools_to_use
+                else {}
+            ),
+            temperature=0.3,
+            max_tokens=1200
         )
 
-        tool_calls = (
-            assistant_message.tool_calls or []
-        )
+        assistant_message = completion.choices[0].message
+        tool_calls = assistant_message.tool_calls or []
 
         if not tool_calls:
 
@@ -802,30 +796,22 @@ def chat_with_estateai(request: ChatRequest):
             }
 
         messages.append(
-            assistant_message.model_dump(
-                exclude_none=True
-            )
+            assistant_message.model_dump(exclude_none=True)
         )
 
         prediction_success = False
 
         for tool_call in tool_calls:
 
-            if (
-                tool_call.function.name
-                != "predict_house_price"
-            ):
+            if tool_call.function.name != "predict_house_price":
                 continue
 
             try:
-
                 arguments = json.loads(
                     tool_call.function.arguments
                 )
 
-                prediction_result = (
-                    calculate_property_price(arguments)
-                )
+                prediction_result = calculate_property_price(arguments)
 
                 tool_result = {
                     "success": True,
@@ -835,10 +821,7 @@ def chat_with_estateai(request: ChatRequest):
                 prediction_success = True
 
             except Exception as tool_error:
-
-                logger.exception(
-                    "ML prediction tool failed."
-                )
+                logger.exception("ML prediction tool failed.")
 
                 tool_result = {
                     "success": False,
@@ -851,13 +834,11 @@ def chat_with_estateai(request: ChatRequest):
                 "content": json.dumps(tool_result)
             })
 
-        final_completion = (
-            groq_client.chat.completions.create(
-                model=GROQ_MODEL,
-                messages=messages,
-                temperature=0.3,
-                max_tokens=1200
-            )
+        final_completion = groq_client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=messages,
+            temperature=0.3,
+            max_tokens=1200
         )
 
         final_reply = (
@@ -879,10 +860,7 @@ def chat_with_estateai(request: ChatRequest):
         raise
 
     except Exception as error:
-
-        logger.exception(
-            "EstateAI chatbot request failed."
-        )
+        logger.exception("EstateAI chatbot request failed.")
 
         error_code = getattr(
             error,
@@ -891,7 +869,6 @@ def chat_with_estateai(request: ChatRequest):
         )
 
         if error_code == 429:
-
             raise HTTPException(
                 status_code=429,
                 detail=(
